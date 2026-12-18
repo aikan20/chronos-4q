@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CHRONOS 4Q — 時の聖域と4象限の天秤</title>
+
+  <!-- iPad・スマートフォン ホーム画面追加対応 -->
+  <meta name="theme-color" content="#020510" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CHRONOS 4Q" />
+  <meta name="description" content="4象限の天秤と時の聖域で集中・積み上げ・育成を体感する3DクロノメーターWebアプリ" />
+
+  <!-- Webフォント: Cinzel (装飾英字), Inter (UI), JetBrains Mono (計器数字), Noto Sans JP (極太ゴシック3D文字対応) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- 外部ライブラリ（バージョン固定: Three.js r128 互換保証） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+
+  <!-- ファイル2: 共通デザインシステム・ガラスHUD・レスポンシブ調整 -->
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased">
+
+  <!-- =========================================================
+       3D 聖域キャンバス ＆ WebGL非対応フォールバック
+       ========================================================= -->
+  <canvas id="world-canvas" aria-label="CHRONOS 4Q 3D聖域"></canvas>
+
+  <div id="webgl-fallback" class="fixed inset-0 z-0 hidden flex items-center justify-center bg-gradient-to-br from-slate-950 via-indigo-950/60 to-slate-950 p-6 text-center pointer-events-none">
+    <div class="glass-hud-gold rounded-3xl p-6 max-w-sm space-y-2.5">
+      <div class="w-10 h-10 mx-auto rounded-2xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-amber-300">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="8" />
+          <circle cx="12" cy="12" r="2" fill="currentColor" />
+          <path stroke-linecap="round" d="M12 2v2m0 16v2M2 12h2m16 0h2" />
+        </svg>
+      </div>
+      <div class="font-display text-xs tracking-[0.26em] text-amber-300">CHRONOS 4Q</div>
+      <div class="text-sm font-bold text-slate-100">計器モードで稼働中</div>
+      <div class="text-xs text-slate-400 leading-relaxed">
+        3D描画が利用できない環境のため軽量計器モードを表示しています。タイマー・シールド・守護天使・同期はすべて通常通り動作します。
+      </div>
+    </div>
+  </div>
+
+  <!-- 状態連動フルスクリーン・ビネット（focus / abyss / break / sleep / class） -->
+  <div id="status-vignette" class="fixed inset-0 pointer-events-none z-10 transition-opacity duration-700 vignette-abyss"></div>
+
+  <!-- 節目達成フラッシュバナー（100%到達・進化・神化・位上がり時） -->
+  <div id="celebration-banner" class="fixed inset-x-0 top-1/3 -translate-y-1/2 z-[55] pointer-events-none hidden flex items-center justify-center px-4">
+    <div class="celebration-card px-6 py-4 rounded-3xl text-center space-y-1">
+      <div id="celebration-eyebrow" class="font-display text-[10px] tracking-[0.34em] text-amber-200 uppercase font-bold">APOTHEOSIS</div>
+      <div id="celebration-title" class="text-lg sm:text-2xl font-black tracking-wide text-white">神化降臨</div>
+      <div id="celebration-sub" class="text-xs font-semibold text-amber-100/90"></div>
+    </div>
+  </div>
+
+  <!-- 非ブロッキング・トースト通知コンテナ（不在復帰精算サマリー等） -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[70] pointer-events-none flex flex-col items-center gap-2 w-[92vw] max-w-md" aria-live="polite"></div>
+
+  <!-- シアター／コンパクト表示からの復帰ボタン -->
+  <button id="btn-exit-theater" type="button" class="fixed top-3 right-3 z-40 hidden px-3 py-2 rounded-full glass-hud-gold text-xs font-bold text-amber-200 hover:bg-amber-950/80 active:scale-95 transition flex items-center gap-1.5" aria-label="フルHUDを表示">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+    </svg>
+    <span>HUD表示</span>
+  </button>
+
+  <!-- =========================================================
+       上部 HUD: ブランド・主要アクション・1日目標・一秒永遠カード
+       ========================================================= -->
+  <header id="full-top-hud" class="hud-safe-top fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none transition-all duration-300">
+    <div class="max-w-5xl mx-auto space-y-2">
+      <!-- トップバー -->
+      <div class="pointer-events-auto glass-hud rounded-2xl px-3 py-2 flex items-center justify-between gap-2 relative overflow-hidden">
+        <div class="absolute top-0 left-6 right-6 h-[1px] brass-rule pointer-events-none"></div>
+
+        <!-- ブランド ＆ 期限カウントダウン -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-300/25 via-slate-900 to-sky-500/20 border border-amber-400/50 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(251,191,36,0.2)]">
+            <svg class="w-4 h-4 text-amber-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="8" />
+              <circle cx="12" cy="12" r="2" fill="currentColor" />
+              <path stroke-linecap="round" d="M12 2v2m0 16v2M2 12h2m16 0h2M12 7v5l3 2" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-display text-xs sm:text-sm font-extrabold tracking-[0.18em] text-amber-100 truncate">CHRONOS 4Q</span>
+              <span id="judgement-days-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-slate-950/75 border border-amber-400/35 font-mono-num text-[10px] font-bold text-amber-300 shrink-0">
+                残 30日
+              </span>
+            </div>
+            <div id="header-goal-subtitle" class="text-[10px] text-slate-300/80 truncate max-w-[140px] sm:max-w-[260px]">
+              あと1ヶ月やり切る
+            </div>
+          </div>
+        </div>
+
+        <!-- アクションボタングループ（全モノラインSVG） -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-open-signboard" type="button" class="hud-action-btn bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 border-amber-400/35" title="誓約タスク祭壇" aria-label="誓約タスク祭壇を開く">
+            <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span class="hidden sm:inline tracking-wide">誓約</span>
+            <span id="header-task-badge" class="px-1.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black font-mono-num leading-4">2</span>
+          </button>
+
+          <button id="btn-open-companions" type="button" class="hud-action-btn bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 border-sky-400/35" title="守護天使・神格聖殿" aria-label="守護天使と神格聖殿を開く">
+            <span id="header-companion-icon" class="text-sky-300 flex items-center">
+              <svg id="icon-companion-wing" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 17c3.5-1 6.5-3.8 8-7.5C13.5 13.2 16.5 16 20 17M6.5 12.5C9 11.5 11 9.5 12 6.5c1 3 3 5 5.5 6" />
+              </svg>
+              <svg id="icon-companion-crown" class="w-3.5 h-3.5 text-amber-300 hidden" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 18h18M4 15l2-9 6 5 6-5 2 9H4z" />
+              </svg>
+            </span>
+            <span id="header-companion-label" class="font-mono-num text-[11px] whitespace-nowrap">1体 Lv.1</span>
+          </button>
+
+          <button id="btn-open-save" type="button" class="hud-action-btn bg-slate-900/75 hover:bg-slate-800/90 text-amber-200 border-amber-400/30" title="セーブ・Googleドライブ同期" aria-label="セーブと同期を開く">
+            <span id="cloud-status-icon" class="flex items-center text-amber-300">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+              </svg>
+            </span>
+            <span id="cloud-status-label" class="hidden sm:inline">同期</span>
+          </button>
+
+          <button id="btn-toggle-audio" type="button" class="hud-icon-btn" title="効果音ミュート切替" aria-label="効果音のオンオフ">
+            <svg id="icon-audio-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zm4.54 3.46a5 5 0 010 7.07m2.83-9.9a9 9 0 010 12.73" />
+            </svg>
+            <svg id="icon-audio-off" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zm11 4l-6 6m0-6l6 6" />
+            </svg>
+          </button>
+
+          <button id="btn-open-settings" type="button" class="hud-icon-btn" title="聖域・目標・表示設定" aria-label="設定を開く">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+
+          <button id="btn-toggle-compact" type="button" class="hud-icon-btn" title="コンパクト / シアター表示" aria-label="コンパクト表示に切替">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- デュアル計器行: TODAY・旅人 ＆ 一秒永遠ステータス -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <div id="today-card" class="sm:col-span-7 pointer-events-auto glass-hud-gold rounded-2xl px-3.5 py-2 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-display text-[9px] tracking-[0.22em] text-amber-300/95 font-bold shrink-0">TODAY · 旅人</span>
+              <span id="today-progress-text" class="font-mono-num font-extrabold text-slate-100 truncate">0h00m / 4h00m</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="today-sets-label" class="font-mono-num text-[10px] text-slate-300/80 hidden md:inline">0 SET</span>
+              <span id="today-percent-text" class="font-mono-num font-black text-amber-300">0.0%</span>
+            </div>
+          </div>
+          <div class="relative w-full h-1.5 rounded-full meridian-groove overflow-hidden border border-slate-800/90">
+            <span class="absolute left-1/4 top-0 bottom-0 w-[1px] bg-slate-600/50 z-10"></span>
+            <span class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-amber-300/40 z-10"></span>
+            <span class="absolute left-3/4 top-0 bottom-0 w-[1px] bg-slate-600/50 z-10"></span>
+            <div id="today-track-fill" class="h-full rounded-full today-beam transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="ichibyo-card" class="sm:col-span-5 pointer-events-auto glass-hud-abyss rounded-2xl px-3.5 py-2 flex flex-col justify-center transition-all duration-300">
+          <div class="flex items-center justify-between text-[11px] gap-2">
+            <span class="font-mono-num font-bold text-slate-300 flex items-center gap-1.5 min-w-0">
+              <span id="gravity-icon-wrap" class="flex items-center text-rose-400 shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="3" />
+                  <path stroke-linecap="round" d="M12 3a9 9 0 019 9m-9 9a9 9 0 01-9-9" />
+                </svg>
+              </span>
+              <span id="gravity-rate-label" class="text-rose-300 font-extrabold shrink-0">-2.0x</span>
+              <span id="ichibyo-summary-text" class="text-[10px] text-slate-300/80 font-medium truncate">停止で引き戻し中</span>
+            </span>
+            <span id="gravity-state-badge" class="px-2 py-0.5 rounded font-mono-num text-[10px] font-extrabold bg-rose-500/20 text-rose-200 border border-rose-400/45 shrink-0">
+              PULL
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       カメラ視点切替（右フローティング）
+       ========================================================= -->
+  <nav id="camera-presets-bar" class="fixed right-2.5 sm:right-3.5 top-44 sm:top-32 lg:top-28 z-20 flex flex-col gap-1.5 transition-all duration-300" aria-label="カメラ視点">
+    <button id="cam-sketch" data-preset="sketch" type="button" class="cam-preset-btn cam-preset-active" title="全体俯瞰" aria-label="全体俯瞰カメラ">
+      <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l9 4.5-9 4.5-9-4.5L12 3zm0 9l9-4.5M12 12v9m0-9L3 7.5" />
+      </svg>
+      <span class="hidden sm:inline">俯瞰</span>
+    </button>
+    <button id="cam-signboard" data-preset="signboard" type="button" class="cam-preset-btn" title="神聖な誓約看板" aria-label="誓約看板カメラ">
+      <svg class="w-3.5 h-3.5 text-amber-300/90 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10M9 21V6l3-3 3 3v15M10 10h4m-4 4h4" />
+      </svg>
+      <span class="hidden sm:inline">誓約碑</span>
+    </button>
+    <button id="cam-monument" data-preset="monument" type="button" class="cam-preset-btn" title="聖域の塔・レベルメーター" aria-label="聖域モニュメントカメラ">
+      <svg class="w-3.5 h-3.5 text-amber-300/90 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6" />
+      </svg>
+      <span class="hidden sm:inline">聖域</span>
+    </button>
+    <button id="cam-abyss" data-preset="abyss" type="button" class="cam-preset-btn" title="深淵溶岩・一秒永遠時計" aria-label="深淵カメラ">
+      <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8" />
+        <path stroke-linecap="round" d="M12 8v4l-2.5 2.5" />
+      </svg>
+      <span class="hidden sm:inline">深淵</span>
+    </button>
+    <button id="cam-follow" data-preset="follow" type="button" class="cam-preset-btn" title="旅人と守護天使・神格ズーム" aria-label="旅人追従カメラ">
+      <svg class="w-3.5 h-3.5 text-sky-300 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+      </svg>
+      <span class="hidden sm:inline">旅人</span>
+    </button>
+  </nav>
+
+  <!-- =========================================================
+       コンパクト／シアター用ミニカプセル（授業・就寝シールド両対応）
+       ========================================================= -->
+  <div id="mini-hud-capsule" class="hud-safe-bottom fixed bottom-4 left-1/2 -translate-x-1/2 z-30 hidden">
+    <div class="glass-hud-gold rounded-full px-3 py-2 flex items-center gap-2 shadow-2xl">
+      <div class="flex items-center gap-2 pl-1">
+        <span id="mini-status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+        <span id="mini-timer-text" class="font-mono-num text-base sm:text-lg font-extrabold text-white tracking-tight whitespace-nowrap">60:00</span>
+      </div>
+
+      <button id="mini-btn-toggle" type="button" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-slate-950 font-mono-num font-extrabold text-xs active:scale-95 transition whitespace-nowrap">
+        RUN
+      </button>
+
+      <button id="mini-btn-class" type="button" class="px-2 py-1.5 rounded-full bg-indigo-950/90 border border-indigo-400/45 text-indigo-200 active:scale-95 transition flex items-center gap-1" title="授業シールド（50分固定）" aria-label="授業シールドを切替">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3L2 8l10 5 10-5-10-5zM6 10.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-5.5" />
+        </svg>
+        <span id="mini-class-count" class="font-mono-num text-[10px] font-bold leading-none">7</span>
+      </button>
+
+      <button id="mini-btn-sleep" type="button" class="p-2 rounded-full bg-sky-950/90 border border-sky-400/40 text-sky-300 active:scale-95 transition" title="就寝シールド" aria-label="就寝シールドを切替">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+        </svg>
+      </button>
+
+      <button id="mini-btn-theater" type="button" class="p-2 rounded-full bg-slate-900/90 border border-slate-600/50 text-slate-300 active:scale-95 transition" title="フルHUDへ戻る" aria-label="フルHUDへ戻る">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       下部 HUD: 1ヶ月目標メレディアン計器 ＋ タイマー＆2種シールド操作盤
+       ========================================================= -->
+  <footer id="full-bottom-hud" class="hud-safe-bottom fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none transition-all duration-300">
+    <div class="max-w-2xl mx-auto pointer-events-auto glass-hud-gold rounded-3xl p-3 sm:p-4 shadow-2xl space-y-2.5 sm:space-y-3 relative overflow-hidden">
+      <div class="absolute top-0 left-8 right-8 h-[1px] brass-rule pointer-events-none"></div>
+
+      <!-- 1ヶ月（長期）目標クロノメーターゲージ（純粋累計ヘアライン付き） -->
+      <div class="px-3.5 py-2.5 rounded-2xl bg-slate-950/80 border border-amber-400/25 shadow-inner space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-display text-[9px] tracking-[0.22em] text-amber-300/95 uppercase font-bold shrink-0">MONTH</span>
+            <span id="season-progress-text" class="font-mono-num text-[11px] sm:text-xs font-extrabold text-slate-100 shrink-0">0h00m / 50h00m</span>
+            <div class="h-3 w-[1px] bg-slate-700/80 shrink-0"></div>
+            <div class="flex items-center gap-1.5 min-w-0 text-[10px] sm:text-[11px] text-amber-100/95 font-semibold truncate">
+              <span class="w-1.5 h-1.5 rotate-45 bg-amber-300 shrink-0 shadow-[0_0_6px_rgba(251,191,36,0.9)]"></span>
+              <span id="season-active-task-text" class="truncate">最重要タスクを1セット集中して完走する</span>
+            </div>
+          </div>
+          <span id="season-percent-text" class="font-mono-num text-xs sm:text-sm font-black text-amber-300 tracking-tight shrink-0">0.0%</span>
+        </div>
+
+        <div class="relative flex items-center gap-2.5 select-none pt-0.5">
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-400/90 ring-2 ring-sky-400/25"></span>
+            <span class="font-mono-num text-[9px] font-bold tracking-widest text-slate-400">00</span>
+          </div>
+
+          <div class="relative flex-1 h-2.5 rounded-full meridian-groove border border-slate-700/70 flex items-center">
+            <span class="absolute left-1/4 top-0 bottom-0 w-[1px] bg-slate-500/55 z-10"></span>
+            <span class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-amber-300/55 z-10"></span>
+            <span class="absolute left-3/4 top-0 bottom-0 w-[1px] bg-slate-500/55 z-10"></span>
+
+            <!-- パターンB連動: 消えない純粋累計の残光＆黄金マーカー -->
+            <div id="season-pure-marker" class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-amber-200/85 shadow-[0_0_8px_rgba(254,240,138,0.9)] z-15 pointer-events-none transition-all duration-500" style="left: 0%" title="純粋な総勉強時間（マイナス抜き）"></div>
+
+            <div id="season-track-fill" class="h-full rounded-full meridian-beam transition-all duration-300" style="width: 0%"></div>
+
+            <div id="season-runner-marker" class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 transition-all duration-300 pointer-events-none" style="left: 0%">
+              <svg class="w-4 h-4 astrolabe-cursor" viewBox="0 0 24 24" fill="none">
+                <polygon points="12,2 22,12 12,22 2,12" fill="#fef08a" stroke="#92400e" stroke-width="2" />
+                <polygon points="12,7 17,12 12,17 7,12" fill="#f59e0b" />
+              </svg>
+            </div>
+          </div>
+
+          <div id="season-star-goal" class="flex items-center shrink-0 transition-transform duration-300" title="1ヶ月目標達成点">
+            <svg class="w-3.5 h-3.5 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.85)]" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 1l2.4 7.6L22 11l-7.6 2.4L12 21l-2.4-7.6L2 11l7.6-2.4L12 1z" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- フェーズ・倍速テスト・まとめて記録・モード切替行 -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <span id="phase-badge" class="px-2.5 py-1 rounded-full text-[11px] font-mono-num font-extrabold tracking-wider bg-rose-500/20 text-rose-200 border border-rose-400/45 whitespace-nowrap">
+            PULL · -2.0X
+          </span>
+
+          <button id="btn-demo-speed" type="button" class="px-2 py-1 rounded-full text-[11px] font-mono-num font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition active:scale-95 flex items-center gap-1" title="60倍速テスト（集中・授業・就寝・引き戻し検証）">
+            <svg class="w-3 h-3 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+            </svg>
+            <span id="demo-speed-label">1X</span>
+          </button>
+
+          <button id="btn-open-log-time" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/40 transition active:scale-95 flex items-center gap-1 whitespace-nowrap" title="まとめて時間を記録 ＆ 純粋な総勉強時間を確認">
+            <svg class="w-3 h-3 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
+            </svg>
+            <span>記録</span>
+          </button>
+        </div>
+
+        <!-- ポモドーロプリセット ＋ ストップウォッチ -->
+        <div class="flex items-center bg-slate-950/80 p-0.5 rounded-xl border border-slate-800 text-[11px] font-mono-num">
+          <button type="button" data-work="60" data-break="5" class="preset-btn preset-btn-active">60+5</button>
+          <button type="button" data-work="25" data-break="5" class="preset-btn">25+5</button>
+          <button type="button" data-work="90" data-break="10" class="preset-btn">90+10</button>
+          <span class="mx-0.5 h-3.5 w-[1px] bg-slate-700/80"></span>
+          <button id="btn-mode-stopwatch" type="button" class="px-2.5 py-1 rounded-lg font-semibold text-slate-400 hover:text-sky-200 transition flex items-center gap-1 whitespace-nowrap" title="ストップウォッチ（カウントアップ計測）">
+            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <circle cx="12" cy="13" r="7" />
+              <path stroke-linecap="round" d="M12 9v4l2.5 1.5M9 3h6M12 3v3" />
+            </svg>
+            <span>計測</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- メイン時計 ＆ コントロールボタン群（RUN / 授業7回50分 / 就寝 / リセット） -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
+        <div class="flex items-center justify-between sm:block">
+          <div id="timer-display" class="font-mono-num text-3xl sm:text-5xl font-black tracking-tight text-white leading-none whitespace-nowrap drop-shadow-[0_2px_12px_rgba(255,255,255,0.14)]">
+            60:00
+          </div>
+          <div id="timer-subtext" class="text-[11px] font-mono-num text-rose-300/95 mt-1 font-bold tracking-wider whitespace-nowrap">
+            ABYSS PULL -2.0x
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btn-toggle-timer" type="button" class="flex-1 sm:flex-initial btn-gold px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl font-mono-num text-sm tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <svg id="icon-play" class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+            </svg>
+            <svg id="icon-pause" class="w-4 h-4 shrink-0 hidden" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
+            </svg>
+            <span id="btn-toggle-text">RUN</span>
+          </button>
+
+          <!-- 授業シールド（1日7回・50分固定・紫銀結界） -->
+          <button id="btn-class-shield" type="button" class="btn-class px-3 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl font-mono-num text-xs sm:text-sm tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap" title="授業シールド（1日7回・50分固定で自動解除）" aria-label="授業シールドを切替">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3L2 8l10 5 10-5-10-5zM6 10.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-5.5" />
+            </svg>
+            <span id="class-shield-label">CLASS</span>
+            <span id="class-shield-count" class="px-1.5 py-0.5 rounded-md bg-indigo-500/25 border border-indigo-300/35 text-[10px] leading-none font-extrabold">7/7</span>
+          </button>
+
+          <!-- 就寝シールド（蒼色結界） -->
+          <button id="btn-sleep-shield" type="button" class="btn-sleep px-3 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl font-mono-num text-xs sm:text-sm tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap" title="就寝シールド" aria-label="就寝シールドを切替">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+            <span id="sleep-btn-text">SLEEP</span>
+          </button>
+
+          <button id="btn-reset-timer" type="button" class="p-2.5 sm:p-3 rounded-2xl bg-slate-900/85 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-700/80 active:scale-95 transition shrink-0" title="タイマー / ストップウォッチ リセット" aria-label="タイマーをリセット">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       MODAL 1: 誓約タスク祭壇（CHRONOS QUEST ALTAR）
+       ========================================================= -->
+  <div id="signboard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="signboard-modal-goal-title">
+    <div class="modal-card max-w-xl max-h-[90vh] flex flex-col">
+      <div class="absolute top-0 left-6 right-6 h-[2px] brass-rule opacity-90 pointer-events-none"></div>
+
+      <div class="modal-header">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-display text-[10px] tracking-[0.22em] text-amber-400 uppercase font-bold">CHRONOS QUEST ALTAR</span>
+            <span id="quest-completion-pill" class="pill-amber">0 / 2 達成</span>
+            <button id="btn-altar-to-companions" type="button" class="px-2.5 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-[10px] font-bold text-sky-200 transition flex items-center gap-1">
+              <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 17c3.5-1 6.5-3.8 8-7.5C13.5 13.2 16.5 16 20 17" />
+              </svg>
+              <span id="altar-companion-mini-status">守護天使を見る</span>
+            </button>
+          </div>
+          <h2 id="signboard-modal-goal-title" class="text-base sm:text-xl font-black text-white mt-1 truncate">あと1ヶ月やり切る</h2>
+        </div>
+        <button id="btn-close-signboard" type="button" class="modal-close-btn" title="閉じる" aria-label="誓約タスクを閉じる">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="active-quest-spotlight"></div>
+
+      <form id="form-add-task" class="flex items-center gap-2">
+        <input id="input-new-task" type="text" maxlength="80" placeholder="石碑に刻む誓約タスクを入力..." class="field-input flex-1 min-w-0 text-sm" />
+        <button type="submit" class="btn-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm shrink-0">刻む</button>
+      </form>
+
+      <div id="signboard-task-list" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[140px] max-h-[38vh]"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: 守護天使 ＆ 3進法・無限神格聖殿（図鑑タブ完備）
+       ========================================================= -->
+  <div id="companion-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="companion-modal-title">
+    <div class="modal-card max-w-2xl max-h-[90vh] flex flex-col">
+      <div class="absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-sky-400 to-transparent opacity-85 pointer-events-none"></div>
+
+      <div class="modal-header">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-display text-[10px] tracking-[0.22em] text-sky-300 uppercase font-bold">CELESTIAL PANTHEON</span>
+            <span id="companion-total-tasks-pill" class="pill-amber">累計達成 0 タスク</span>
+            <span id="companion-cap-badge" class="hidden px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/45 font-mono-num text-[10px] font-bold text-violet-200">
+              神核凝縮 +0
+            </span>
+          </div>
+          <h2 id="companion-modal-title" class="text-base sm:text-xl font-black text-white mt-1 flex items-center gap-2">
+            <svg class="w-5 h-5 text-sky-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 17c3.5-1 6.5-3.8 8-7.5C13.5 13.2 16.5 16 20 17M6.5 12.5C9 11.5 11 9.5 12 6.5c1 3 3 5 5.5 6" />
+            </svg>
+            <span>守護天使 ＆ 無限神格聖殿</span>
+          </h2>
+        </div>
+        <button id="btn-close-companions" type="button" class="modal-close-btn" title="閉じる" aria-label="守護天使画面を閉じる">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- タブ切替: 現在のお供・神格 / 全種図鑑 -->
+      <div class="flex items-center gap-2 bg-slate-950/75 p-1 rounded-2xl border border-slate-800/80">
+        <button id="tab-btn-roster" type="button" data-comp-tab="roster" class="comp-tab-btn comp-tab-active flex-1">
+          現在のお供・神格
+        </button>
+        <button id="tab-btn-codex" type="button" data-comp-tab="codex" class="comp-tab-btn flex-1">
+          全種図鑑
+        </button>
+      </div>
+
+      <!-- 3進法・位取りステータスバー（data.jsから動的描画） -->
+      <div id="comp-tier-ribbon" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[10px] font-mono-num"></div>
+
+      <!-- お供・神格タブ -->
+      <div id="companion-panel-roster" class="flex-1 flex flex-col gap-3 min-h-0">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-2xl bg-slate-900/85 border border-sky-500/35 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-sky-300">次の進化・召喚まで</span>
+              <span id="comp-next-evo-label" class="font-mono-num font-extrabold text-white">あと 1 タスク</span>
+            </div>
+            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+              <div id="comp-next-evo-bar" class="h-full bg-gradient-to-r from-sky-400 to-amber-300 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-relaxed">
+              1タスクごとに5段階（幼体→若体→成長体→極翔体→覚醒体）へ進化。4タスクで覚醒し、次で新種を召喚します。
+            </p>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900/90 to-purple-950/50 border border-amber-400/45 space-y-2">
+            <div class="flex items-center justify-between text-xs gap-2">
+              <span id="comp-apotheosis-title" class="font-bold text-amber-300 truncate">3進法・神化合体</span>
+              <span id="comp-apotheosis-count" class="font-mono-num font-extrabold text-amber-200 shrink-0">0 / 3 覚醒</span>
+            </div>
+            <div id="comp-apotheosis-slots" class="grid grid-cols-3 gap-1.5 pt-0.5"></div>
+            <p id="comp-apotheosis-note" class="text-[10px] text-amber-100/75 leading-relaxed">
+              どの位も3体揃うと上位神へ大合体（神化→超神化→天帝神→次元神→永劫神→創世源神Ω）。
+            </p>
+          </div>
+        </div>
+
+        <div id="companion-roster-container" class="flex-1 overflow-y-auto space-y-3 pr-1 min-h-[150px] max-h-[36vh]"></div>
+      </div>
+
+      <!-- 全種図鑑タブ -->
+      <div id="companion-panel-codex" class="hidden flex-1 flex flex-col gap-2.5 min-h-0">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button type="button" data-codex-filter="all" class="codex-filter-btn codex-filter-active">すべて</button>
+          <button type="button" data-codex-filter="angel" class="codex-filter-btn">守護天使 (12)</button>
+          <button type="button" data-codex-filter="deity" class="codex-filter-btn">神化 (12)</button>
+          <button type="button" data-codex-filter="super" class="codex-filter-btn">超神化 (6)</button>
+          <button type="button" data-codex-filter="higher" class="codex-filter-btn">高次神・Ω</button>
+        </div>
+        <div id="companion-codex-container" class="flex-1 overflow-y-auto space-y-3 pr-1 min-h-[180px] max-h-[46vh]"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button id="btn-preview-evolution-burst" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-200 text-xs font-bold active:scale-95 transition">
+          進化・神化の光演出を見る
+        </button>
+        <button id="btn-companions-to-tasks" type="button" class="btn-gold px-4 py-2 rounded-xl text-xs">
+          タスクを刻んで育てる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: セーブ・Googleドライブ同期（公開リポジトリ安全設計）
+       ========================================================= -->
+  <div id="save-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="save-modal-title">
+    <div class="modal-card max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div class="modal-header">
+        <div>
+          <span class="font-display text-[10px] tracking-[0.22em] text-amber-400 uppercase font-bold">CLOUD SYNC &amp; BACKUP</span>
+          <h2 id="save-modal-title" class="text-base sm:text-xl font-black text-white mt-0.5">セーブ・Googleドライブ同期</h2>
+        </div>
+        <button id="btn-close-save" type="button" class="modal-close-btn" title="閉じる" aria-label="同期画面を閉じる">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-slate-900/85 border border-slate-700/70 flex items-center justify-between gap-2 text-xs">
+        <div>
+          <div class="text-slate-400">現在の同期状態</div>
+          <div id="last-sync-meta" class="text-[10px] font-mono-num text-slate-500 mt-0.5">未同期（端末内保存のみ）</div>
+        </div>
+        <span id="drive-sync-detail-status" class="font-mono-num font-bold text-amber-300 shrink-0">端末保存</span>
+      </div>
+
+      <!-- セキュリティ案内（GitHub公開リポジトリ運用） -->
+      <div class="px-3.5 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 flex items-start gap-2.5 text-[11px] text-emerald-100/90 leading-relaxed">
+        <svg class="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4" />
+        </svg>
+        <span>
+          URLと合言葉は公開コードには含まれず、<strong>この端末のブラウザ内（localStorage）にのみ保存</strong>されます。勉強データはあなたのGoogleドライブ（<code class="font-mono-num text-emerald-200">chronos4q_save.json</code>）だけに蓄積されます。
+        </span>
+      </div>
+
+      <div class="space-y-3 p-4 rounded-2xl bg-slate-900/75 border border-amber-500/25">
+        <div>
+          <label for="input-gas-url" class="block text-xs font-bold text-amber-200 mb-1">GAS ウェブアプリ URL（末尾 /exec）</label>
+          <input id="input-gas-url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/..../exec" class="field-input w-full text-xs font-mono-num" />
+          <p id="gas-url-hint" class="text-[10px] text-slate-400 mt-1">
+            複数アカウントURL（/u/1/等）は自動補正されます。アクセス権は必ず「全員」にしてください。
+          </p>
+        </div>
+
+        <div>
+          <label for="input-gas-key" class="block text-xs font-bold text-amber-200 mb-1">合言葉（SECRET_KEY）</label>
+          <div class="flex items-center gap-1.5">
+            <input id="input-gas-key" type="password" autocomplete="off" placeholder="Code.gs と同じ合言葉を入力" class="field-input flex-1 text-xs font-mono-num" />
+            <button id="btn-toggle-key-vis" type="button" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-amber-400/50 text-slate-300 text-xs font-bold shrink-0 transition" aria-label="合言葉の表示切替">
+              表示
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1">推測されにくい長めの英数字がおすすめです。既存データと連携する場合は現在の合言葉を入力してください。</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          <button id="btn-gas-link" type="button" class="btn-gold px-3 py-2.5 rounded-xl text-xs">連携して同期</button>
+          <button id="btn-gas-push" type="button" class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 font-bold text-xs active:scale-95 transition">ドライブへ上書き保存</button>
+          <button id="btn-gas-pull" type="button" class="px-3 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-bold text-xs active:scale-95 transition">ドライブから復元</button>
+        </div>
+      </div>
+
+      <!-- 折りたたみ GAS Code.gs 表示 -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-700/70 overflow-hidden">
+        <button id="btn-toggle-gas-code" type="button" class="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-200 hover:bg-slate-800/60 transition">
+          <span>Googleドライブ用 GASコード（Code.gs）を表示</span>
+          <span id="gas-code-chevron" class="font-mono-num text-slate-400">▼</span>
+        </button>
+        <div id="gas-code-panel" class="hidden p-4 pt-0 space-y-2 border-t border-slate-800">
+          <textarea id="gas-code-preview" readonly rows="10" class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono-num text-[10px] text-emerald-200 selectable-text focus:outline-none"></textarea>
+          <button id="btn-copy-gas-code" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-100 text-xs font-bold active:scale-95 transition">
+            GASコードをコピーする
+          </button>
+        </div>
+      </div>
+
+      <!-- セーブ呪文（C4Q:...）＆ JSONファイル入出力 -->
+      <div class="p-4 rounded-2xl bg-slate-900/75 border border-slate-700/70 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-200">セーブ呪文・ファイルバックアップ</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-export-spell" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-amber-200 transition">生成</button>
+            <button id="btn-copy-spell" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-sky-200 transition">コピー</button>
+            <button id="btn-import-spell" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 text-[11px] font-bold text-amber-200 border border-amber-400/40 transition">復元</button>
+            <button id="btn-download-json" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-emerald-200 transition">JSON保存</button>
+            <label class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 transition cursor-pointer">
+              JSON読込
+              <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <textarea id="save-spell-box" rows="3" placeholder="「生成」でバックアップ呪文（C4Q:...）を出力、または貼り付けて「復元」" class="field-input w-full font-mono-num text-[10px]"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 4: 聖域・目標・同行上限・通知設定
+       ========================================================= -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="modal-header">
+        <div>
+          <span class="font-display text-[10px] tracking-[0.22em] text-amber-400 uppercase font-bold">SANCTUARY PARAMETERS</span>
+          <h2 id="settings-modal-title" class="text-base sm:text-xl font-black text-white mt-0.5">聖域・目標設定</h2>
+        </div>
+        <button id="btn-close-settings" type="button" class="modal-close-btn" title="閉じる" aria-label="設定画面を閉じる">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-settings" class="space-y-3">
+        <div>
+          <label for="input-goal-title" class="block text-xs font-bold text-slate-300 mb-1">長期目標タイトル（3Dモニュメント＆看板に連動）</label>
+          <input id="input-goal-title" type="text" maxlength="60" class="field-input w-full text-sm" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-season-target-h" class="block text-xs font-bold text-slate-300 mb-1">1ヶ月目標（時間）</label>
+            <input id="input-season-target-h" type="number" min="1" max="500" step="1" class="field-input w-full text-sm font-mono-num" />
+          </div>
+          <div>
+            <label for="input-daily-target-m" class="block text-xs font-bold text-slate-300 mb-1">1日目標（分・旅人）</label>
+            <input id="input-daily-target-m" type="number" min="15" max="960" step="15" class="field-input w-full text-sm font-mono-num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-gravity-mult" class="block text-xs font-bold text-slate-300 mb-1">停止時の後退倍率</label>
+            <input id="input-gravity-mult" type="number" min="0.5" max="10" step="0.5" class="field-input w-full text-sm font-mono-num" />
+          </div>
+          <div>
+            <label for="input-sleep-limit-h" class="block text-xs font-bold text-slate-300 mb-1">就寝シールド上限（時間）</label>
+            <input id="input-sleep-limit-h" type="number" min="1" max="14" step="0.5" class="field-input w-full text-sm font-mono-num" />
+          </div>
+        </div>
+
+        <div>
+          <label for="input-judgement-date" class="block text-xs font-bold text-slate-300 mb-1">審判の日（期限日）</label>
+          <input id="input-judgement-date" type="date" class="field-input w-full text-sm font-mono-num" />
+        </div>
+
+        <button type="submit" class="btn-gold w-full py-2.5 rounded-xl text-sm">設定を保存</button>
+      </form>
+
+      <!-- 3D同行表示上限（端末ローカル設定・既存同期構造を汚さない） -->
+      <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-sky-500/25 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-bold text-sky-200">3D守護天使・神格の同行表示上限</span>
+          <span class="text-[10px] font-mono-num text-slate-400">端末設定</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-companion-cap="12" class="cap-btn cap-btn-active">豪華 12体</button>
+          <button type="button" data-companion-cap="8" class="cap-btn">標準 8体</button>
+          <button type="button" data-companion-cap="5" class="cap-btn">軽量 5体</button>
+        </div>
+        <p id="companion-cap-hint" class="text-[10px] text-slate-400 leading-relaxed">
+          上限を超えた下位神格は最高位神の周囲を公転する「神核オーブ」へ凝縮され、軽快さと迫力を両立します。
+        </p>
+      </div>
+
+      <!-- ブラウザ通知設定（Web Notification API・任意ON/OFF） -->
+      <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-indigo-500/25 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-indigo-200">ブラウザ通知（タブ稼働中）</div>
+            <div id="settings-class-status" class="text-[10px] font-mono-num text-indigo-300/85 mt-0.5">授業シールド: 本日 残り 7 / 7 回（50分固定）</div>
+          </div>
+          <button id="btn-toggle-notify" type="button" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono-num font-bold text-slate-300 active:scale-95 transition shrink-0">
+            <span id="notify-status-badge">OFF</span>
+          </button>
+        </div>
+        <p class="text-[10px] text-slate-400 leading-relaxed">
+          集中完走・休憩終了・授業50分終了・就寝上限を通知します。完全終了中のOSプッシュ通知はWebアプリの仕様上できないため、次回起動時に不在精算サマリーを表示します。
+        </p>
+      </div>
+
+      <!-- 復旧・テスト操作 -->
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <div class="text-[11px] font-bold text-slate-400">復旧・テスト操作</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-add-30m" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/35 text-amber-200 text-xs font-mono-num font-bold active:scale-95 transition">+30m 前進</button>
+          <button id="btn-add-60m" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/35 text-amber-200 text-xs font-mono-num font-bold active:scale-95 transition">+60m (1 SET) 前進</button>
+          <button id="btn-settings-to-log" type="button" class="col-span-2 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-100 text-xs font-bold active:scale-95 transition">
+            まとめて記録・純粋な総勉強時間を開く
+          </button>
+          <button id="btn-reset-daily" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold active:scale-95 transition">今日の走行をリセット</button>
+          <button id="btn-reset-all-open" type="button" class="px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/45 text-rose-200 text-xs font-bold active:scale-95 transition">全データ初期化</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 5: まとめて時間を記録 ＋ 【案B】純粋な総勉強時間カード
+       ========================================================= -->
+  <div id="log-time-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="log-modal-title">
+    <div class="modal-card max-w-xl max-h-[90vh] flex flex-col">
+      <div class="absolute top-0 left-6 right-6 h-[2px] brass-rule opacity-90 pointer-events-none"></div>
+
+      <div class="modal-header">
+        <div>
+          <span class="font-display text-[10px] tracking-[0.22em] text-amber-400 uppercase font-bold">RETROACTIVE CHRONO LOG</span>
+          <h2 id="log-modal-title" class="text-base sm:text-xl font-black text-white mt-0.5 flex items-center gap-2">
+            <svg class="w-5 h-5 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+            </svg>
+            <span>まとめて記録・純粋勉強時間</span>
+          </h2>
+        </div>
+        <button id="btn-close-log-time" type="button" class="modal-close-btn" title="閉じる" aria-label="記録画面を閉じる">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto space-y-4 pr-1">
+        <!-- 案B: 一秒永遠のマイナスを抜いた「純粋な総勉強時間」専用カード -->
+        <section class="p-4 rounded-2xl bg-gradient-to-br from-amber-500/18 via-slate-900/92 to-sky-950/50 border border-amber-300/45 shadow-inner space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-display text-[9px] tracking-[0.24em] text-amber-300 font-bold">PURE STUDY TOTAL · マイナス抜き</div>
+              <div id="pure-total-time" class="font-mono-num text-3xl sm:text-4xl font-black text-white tracking-tight mt-0.5 leading-none">0h00m</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[10px] font-bold text-amber-200/80">1ヶ月目標 純粋達成率</div>
+              <div id="pure-month-rate" class="font-mono-num text-lg font-black text-amber-300">0.0%</div>
+            </div>
+          </div>
+
+          <!-- 正味 vs 純粋 デュアル比較バー -->
+          <div class="relative w-full h-2 rounded-full meridian-groove overflow-hidden border border-slate-800">
+            <div id="pure-card-pure-bar" class="absolute inset-y-0 left-0 rounded-full bg-amber-300/30 border-r border-amber-200 transition-all duration-300" style="width: 0%"></div>
+            <div id="pure-card-net-bar" class="absolute inset-y-0 left-0 rounded-full meridian-beam transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-[11px] font-mono-num">
+            <div class="px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-slate-800/80 flex items-center justify-between gap-1">
+              <span class="text-slate-400">今日の純粋</span>
+              <span id="pure-today-time" class="font-bold text-sky-200">0h00m</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-slate-800/80 flex items-center justify-between gap-1">
+              <span class="text-slate-400">引き戻し差</span>
+              <span id="pure-vs-net-diff" class="font-bold text-rose-300">0h00m</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- クイック積み上げチップ -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-300">クイック加算（タップで積み上げ）</span>
+            <button id="btn-log-clear" type="button" class="text-[10px] font-bold text-slate-400 hover:text-amber-200 transition">クリア</button>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button type="button" data-add-min="15" class="log-chip-btn">+15m</button>
+            <button type="button" data-add-min="30" class="log-chip-btn">+30m</button>
+            <button type="button" data-add-min="60" class="log-chip-btn">+1h</button>
+            <button type="button" data-add-min="120" class="log-chip-btn">+2h</button>
+            <button type="button" data-add-min="180" class="log-chip-btn">+3h</button>
+          </div>
+        </div>
+
+        <!-- 任意時間入力フォーム -->
+        <form id="form-log-time" class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="input-log-hours" class="block text-xs font-bold text-slate-300 mb-1">時間 (h)</label>
+              <input id="input-log-hours" type="number" min="0" max="48" step="1" value="1" class="field-input w-full text-base font-mono-num font-bold" />
+            </div>
+            <div>
+              <label for="input-log-minutes" class="block text-xs font-bold text-slate-300 mb-1">分 (m)</label>
+              <input id="input-log-minutes" type="number" min="0" max="300" step="1" value="0" class="field-input w-full text-base font-mono-num font-bold" />
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold text-slate-300">反映先</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-scope="both" class="log-scope-btn log-scope-active">
+                <div class="text-xs font-extrabold">今日 ＋ 1ヶ月</div>
+                <div class="text-[10px] text-amber-200/75 mt-0.5">今日の旅人と長期ゲージ両方</div>
+              </button>
+              <button type="button" data-scope="seasonOnly" class="log-scope-btn">
+                <div class="text-xs font-extrabold">1ヶ月累計のみ</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">昨日以前など過去分のまとめ</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-950/85 border border-slate-700/70 grid grid-cols-2 gap-3 text-[11px] font-mono-num">
+            <div>
+              <div class="text-[9px] font-display tracking-[0.18em] text-amber-300/80">TODAY · 旅人</div>
+              <div id="log-preview-today" class="text-slate-100 font-bold mt-0.5">0h00m → 1h00m</div>
+            </div>
+            <div>
+              <div class="text-[9px] font-display tracking-[0.18em] text-sky-300/80">MONTH · 累計</div>
+              <div id="log-preview-month" class="text-slate-100 font-bold mt-0.5">0h00m → 1h00m</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/70">
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer min-w-0">
+              <input id="chk-log-add-sets" type="checkbox" class="w-4 h-4 rounded accent-amber-400 shrink-0" />
+              <span class="truncate">完了セット数にも加算する</span>
+            </label>
+            <div class="flex items-center gap-1 shrink-0 font-mono-num text-xs text-amber-200">
+              <span>+</span>
+              <input id="input-log-sets" type="number" min="0" max="50" step="1" value="1" class="w-12 px-1.5 py-1 rounded-lg bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-center font-bold text-white" />
+              <span class="text-[10px] text-slate-400">SET</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="input-log-memo" class="block text-xs font-bold text-slate-300 mb-1">メモ（任意）</label>
+            <input id="input-log-memo" type="text" maxlength="60" placeholder="例：カフェで集中作業、昨日の分をまとめて記録" class="field-input w-full text-xs" />
+          </div>
+
+          <button id="btn-submit-log-time" type="submit" class="btn-gold w-full py-3 rounded-2xl text-sm disabled:opacity-40 disabled:pointer-events-none">
+            まとめて記録する（+1h00m）
+          </button>
+        </form>
+
+        <!-- 履歴（1クリック取消可能） -->
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-300">最近のまとめ記録（取消可能）</span>
+            <span id="log-history-count" class="font-mono-num text-[10px] text-slate-400">0 件</span>
+          </div>
+          <div id="log-history-list" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 6: アプリ内確認ダイアログ（alert/confirm完全不使用）
+       ========================================================= -->
+  <div id="confirm-modal" class="fixed inset-0 z-[65] bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="glass-hud-abyss rounded-3xl max-w-sm w-full p-5 space-y-4">
+      <div class="space-y-1">
+        <h3 id="confirm-modal-title" class="text-base font-black text-white">確認</h3>
+        <p id="confirm-modal-message" class="text-xs text-slate-300 leading-relaxed"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold active:scale-95 transition">
+          キャンセル
+        </button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-extrabold active:scale-95 transition">
+          実行する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       JavaScript モジュール読み込み（依存順を厳守）
+       ========================================================= -->
+  <script src="./data.js"></script>
+  <script src="./world-core.js"></script>
+  <script src="./world-landmarks.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
