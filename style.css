@@ -1,0 +1,629 @@
+/* ==========================================================================
+CHRONOS 4Q — Obsidian Astral Glass Design System (style.css)
+ファイル 2 / 6: HUD・5状態ビネット・モーダル・iPad/スマホ最適化
+========================================================================== */
+:root {
+color-scheme: dark;
+--bg-void: #020510;
+--gold-light: #fef08a;
+--gold: #fbbf24;
+--gold-deep: #d97706;
+--sky: #38bdf8;
+--emerald: #34d399;
+--indigo: #818cf8;
+--violet: #a78bfa;
+--rose: #f43f5e;
+--hud-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* ---------- ベース・タイポグラフィ ---------- */
+html,
+body {
+margin: 0;
+padding: 0;
+width: 100%;
+height: 100%;
+height: 100dvh;
+overflow: hidden;
+background-color: var(--bg-void);
+color: #f8fafc;
+font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+-webkit-tap-highlight-color: transparent;
+-webkit-text-size-adjust: 100%;
+touch-action: manipulation;
+user-select: none;
+-webkit-user-select: none;
+}
+input,
+textarea,
+select,
+.selectable-text {
+user-select: text;
+-webkit-user-select: text;
+}
+.font-display {
+font-family: 'Cinzel', Georgia, serif;
+}
+.font-mono-num {
+font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+font-variant-numeric: tabular-nums;
+}
+.z-15 {
+z-index: 15;
+}
+/* ---------- 3D 聖域キャンバス ---------- */
+#world-canvas {
+position: fixed;
+inset: 0;
+width: 100%;
+height: 100%;
+display: block;
+z-index: 0;
+cursor: grab;
+touch-action: none;
+}
+#world-canvas:active {
+cursor: grabbing;
+}
+/* ---------- セーフエリア対応（iPad・iPhone ホーム画面追加時） ---------- */
+.hud-safe-top {
+padding-top: max(0.625rem, env(safe-area-inset-top)) !important;
+padding-left: max(0.625rem, env(safe-area-inset-left)) !important;
+padding-right: max(0.625rem, env(safe-area-inset-right)) !important;
+}
+.hud-safe-bottom {
+padding-bottom: max(0.625rem, env(safe-area-inset-bottom)) !important;
+padding-left: max(0.625rem, env(safe-area-inset-left)) !important;
+padding-right: max(0.625rem, env(safe-area-inset-right)) !important;
+}
+@media (min-width: 640px) {
+.hud-safe-top {
+padding-top: max(0.875rem, env(safe-area-inset-top)) !important;
+padding-left: max(0.875rem, env(safe-area-inset-left)) !important;
+padding-right: max(0.875rem, env(safe-area-inset-right)) !important;
+}
+.hud-safe-bottom {
+padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+padding-left: max(1rem, env(safe-area-inset-left)) !important;
+padding-right: max(1rem, env(safe-area-inset-right)) !important;
+}
+}
+/* ---------- Obsidian Astral Glass サーフェス ---------- */
+.glass-hud {
+background: linear-gradient(160deg, rgba(14, 20, 38, 0.72) 0%, rgba(3, 6, 18, 0.85) 100%);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+border: 1px solid rgba(203, 213, 225, 0.16);
+box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.glass-hud-gold,
+.glass-hud-focus {
+background: linear-gradient(160deg, rgba(24, 24, 42, 0.76) 0%, rgba(6, 9, 20, 0.88) 100%);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+border: 1px solid rgba(251, 191, 36, 0.30);
+box-shadow: 0 14px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(254, 243, 199, 0.14);
+}
+.glass-hud-abyss {
+background: linear-gradient(160deg, rgba(38, 10, 22, 0.78) 0%, rgba(10, 4, 14, 0.90) 100%);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+border: 1px solid rgba(244, 63, 94, 0.40);
+box-shadow: 0 14px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(253, 164, 175, 0.14);
+}
+.glass-hud-sleep {
+background: linear-gradient(160deg, rgba(8, 28, 48, 0.78) 0%, rgba(4, 12, 26, 0.90) 100%);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+border: 1px solid rgba(56, 189, 248, 0.40);
+box-shadow: 0 14px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(186, 230, 253, 0.16);
+}
+.glass-hud-class {
+background: linear-gradient(160deg, rgba(28, 20, 58, 0.80) 0%, rgba(10, 8, 28, 0.92) 100%);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+border: 1px solid rgba(167, 139, 250, 0.44);
+box-shadow: 0 14px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(221, 214, 254, 0.18);
+}
+.glass-hud-break {
+background: linear-gradient(160deg, rgba(8, 36, 32, 0.78) 0%, rgba(4, 16, 18, 0.90) 100%);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+border: 1px solid rgba(52, 211, 153, 0.40);
+box-shadow: 0 14px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(167, 243, 208, 0.15);
+}
+.brass-rule {
+background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.58) 50%, transparent 100%);
+}
+/* ---------- 状態連動フルスクリーン・ビネット ---------- */
+.vignette-focus {
+background: radial-gradient(circle at center, transparent 58%, rgba(245, 158, 11, 0.08) 86%, rgba(217, 119, 6, 0.22) 100%);
+}
+.vignette-abyss {
+background: radial-gradient(circle at center, transparent 56%, rgba(225, 29, 72, 0.11) 84%, rgba(136, 19, 55, 0.28) 100%);
+}
+.vignette-shield,
+.vignette-sleep {
+background: radial-gradient(circle at center, transparent 58%, rgba(14, 165, 233, 0.10) 86%, rgba(2, 132, 199, 0.24) 100%);
+}
+.vignette-break {
+background: radial-gradient(circle at center, transparent 60%, rgba(16, 185, 129, 0.09) 86%, rgba(5, 150, 105, 0.22) 100%);
+}
+.vignette-class {
+background: radial-gradient(circle at center, transparent 58%, rgba(129, 140, 248, 0.12) 86%, rgba(91, 33, 182, 0.26) 100%);
+}
+/* ---------- メレディアン・クロノメーター計器 ---------- */
+.meridian-groove {
+background: linear-gradient(180deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.88) 100%);
+box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.88), 0 1px 0 rgba(251, 191, 36, 0.14);
+}
+.meridian-beam {
+background: linear-gradient(90deg, #0369a1 0%, #38bdf8 30%, #34d399 66%, #fbbf24 94%, #fef08a 100%);
+box-shadow: 0 0 14px rgba(251, 191, 36, 0.62), 0 0 6px rgba(56, 189, 248, 0.55);
+}
+.today-beam {
+background: linear-gradient(90deg, #38bdf8 0%, #fbbf24 70%, #fef08a 100%);
+box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+}
+@keyframes beaconPulse {
+0%, 100% {
+transform: scale(1);
+filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.85));
+}
+50% {
+transform: scale(1.14);
+filter: drop-shadow(0 0 13px rgba(254, 240, 138, 1));
+}
+}
+.astrolabe-cursor {
+animation: beaconPulse 2.4s infinite ease-in-out;
+}
+@keyframes goalStarBurst {
+0%, 100% {
+transform: scale(1);
+filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.85));
+}
+50% {
+transform: scale(1.28) rotate(12deg);
+filter: drop-shadow(0 0 16px rgba(254, 240, 138, 1));
+}
+}
+.goal-reached {
+animation: goalStarBurst 1.6s infinite ease-in-out;
+}
+/* ---------- 記録モーダル: 純粋勉強時間カード補助 ---------- */
+#log-time-modal section {
+background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(15, 23, 42, 0.92) 52%, rgba(8, 47, 73, 0.52) 100%);
+}
+/* ---------- 上部HUDアクションボタン ---------- */
+.hud-action-btn {
+display: inline-flex;
+align-items: center;
+gap: 0.375rem;
+padding: 0.5rem 0.625rem;
+border-radius: 0.75rem;
+border-width: 1px;
+border-style: solid;
+font-size: 0.75rem;
+line-height: 1rem;
+font-weight: 700;
+transition: background-color 160ms var(--hud-ease), border-color 160ms var(--hud-ease), transform 120ms ease;
+}
+.hud-action-btn:active {
+transform: scale(0.95);
+}
+.hud-icon-btn {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+padding: 0.5rem;
+border-radius: 0.75rem;
+background-color: rgba(15, 23, 42, 0.75);
+color: #e2e8f0;
+border: 1px solid rgba(51, 65, 85, 0.72);
+transition: background-color 160ms var(--hud-ease), border-color 160ms var(--hud-ease), transform 120ms ease;
+}
+.hud-icon-btn:hover {
+background-color: rgba(30, 41, 59, 0.9);
+border-color: rgba(100, 116, 139, 0.72);
+}
+.hud-icon-btn:active {
+transform: scale(0.95);
+}
+/* ---------- カメラ視点ボタン ---------- */
+.cam-preset-btn {
+display: inline-flex;
+align-items: center;
+gap: 0.375rem;
+padding: 0.5rem 0.625rem;
+border-radius: 0.75rem;
+background: linear-gradient(160deg, rgba(14, 20, 38, 0.72) 0%, rgba(3, 6, 18, 0.85) 100%);
+backdrop-filter: blur(14px);
+-webkit-backdrop-filter: blur(14px);
+border: 1px solid rgba(203, 213, 225, 0.16);
+box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+font-size: 0.75rem;
+font-weight: 600;
+color: #e2e8f0;
+transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease;
+}
+.cam-preset-btn:hover {
+background: linear-gradient(160deg, rgba(30, 41, 59, 0.86) 0%, rgba(15, 23, 42, 0.92) 100%);
+border-color: rgba(251, 191, 36, 0.35);
+}
+.cam-preset-btn:active {
+transform: scale(0.95);
+}
+.cam-preset-btn.cam-preset-active {
+background: linear-gradient(160deg, rgba(38, 30, 46, 0.84) 0%, rgba(12, 14, 28, 0.92) 100%);
+border-color: rgba(251, 191, 36, 0.52);
+color: #fde68a;
+font-weight: 700;
+box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 14px rgba(251, 191, 36, 0.18);
+}
+/* ---------- モード切替（ポモドーロプリセット） ---------- */
+.preset-btn {
+padding: 0.25rem 0.5rem;
+border-radius: 0.5rem;
+font-weight: 600;
+color: #94a3b8;
+transition: background-color 150ms ease, color 150ms ease;
+}
+.preset-btn:hover {
+color: #ffffff;
+}
+.preset-btn.preset-btn-active {
+background-color: #fbbf24;
+color: #020617;
+font-weight: 800;
+box-shadow: 0 2px 10px rgba(251, 191, 36, 0.35);
+}
+/* ---------- メインアクションボタン（RUN / CLASS / SLEEP） ---------- */
+.btn-gold {
+background: linear-gradient(90deg, #fcd34d 0%, #fbbf24 45%, #f97316 100%);
+color: #020617;
+font-weight: 800;
+border: 1px solid rgba(254, 243, 199, 0.35);
+box-shadow: 0 8px 24px rgba(251, 191, 36, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+transition: filter 160ms ease, transform 120ms ease, box-shadow 160ms ease;
+}
+.btn-gold:hover {
+filter: brightness(1.07);
+box-shadow: 0 10px 28px rgba(251, 191, 36, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.btn-gold:active {
+transform: scale(0.96);
+}
+.btn-class {
+background: linear-gradient(160deg, rgba(49, 46, 129, 0.78) 0%, rgba(30, 27, 75, 0.90) 100%);
+color: #e0e7ff;
+font-weight: 700;
+border: 1px solid rgba(167, 139, 250, 0.45);
+box-shadow: 0 6px 20px rgba(67, 56, 202, 0.22);
+transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 120ms ease, opacity 160ms ease;
+}
+.btn-class:hover:not(:disabled) {
+background: linear-gradient(160deg, rgba(67, 56, 202, 0.85) 0%, rgba(49, 46, 129, 0.94) 100%);
+border-color: rgba(196, 181, 253, 0.70);
+}
+.btn-class:active:not(:disabled) {
+transform: scale(0.96);
+}
+.btn-class.is-active {
+background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+color: #ffffff;
+border-color: rgba(221, 214, 254, 0.85);
+box-shadow: 0 0 22px rgba(139, 92, 246, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn-class:disabled {
+opacity: 0.42;
+cursor: not-allowed;
+filter: grayscale(0.45);
+}
+.btn-sleep {
+background: linear-gradient(160deg, rgba(12, 74, 110, 0.78) 0%, rgba(8, 47, 73, 0.90) 100%);
+color: #bae6fd;
+font-weight: 700;
+border: 1px solid rgba(56, 189, 248, 0.42);
+box-shadow: 0 6px 20px rgba(2, 132, 199, 0.20);
+transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+.btn-sleep:hover {
+background: linear-gradient(160deg, rgba(7, 89, 133, 0.86) 0%, rgba(12, 74, 110, 0.94) 100%);
+border-color: rgba(125, 211, 252, 0.68);
+}
+.btn-sleep:active {
+transform: scale(0.96);
+}
+.btn-sleep.is-active {
+background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+color: #020617;
+border-color: rgba(224, 242, 254, 0.9);
+box-shadow: 0 0 22px rgba(56, 189, 248, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+/* ---------- 共通モーダル枠 ---------- */
+.modal-backdrop {
+position: fixed;
+inset: 0;
+z-index: 50;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+background-color: rgba(2, 6, 23, 0.82);
+backdrop-filter: blur(12px);
+-webkit-backdrop-filter: blur(12px);
+}
+.modal-backdrop.hidden {
+display: none;
+}
+@keyframes modalIn {
+from {
+opacity: 0;
+transform: translateY(10px) scale(0.98);
+}
+to {
+opacity: 1;
+transform: translateY(0) scale(1);
+}
+}
+.modal-card {
+position: relative;
+width: 100%;
+padding: 1.25rem;
+border-radius: 1.5rem;
+overflow: hidden;
+background: linear-gradient(160deg, rgba(22, 24, 42, 0.86) 0%, rgba(5, 8, 19, 0.94) 100%);
+backdrop-filter: blur(20px);
+-webkit-backdrop-filter: blur(20px);
+border: 1px solid rgba(251, 191, 36, 0.30);
+box-shadow: 0 22px 58px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(254, 243, 199, 0.14);
+-webkit-overflow-scrolling: touch;
+animation: modalIn 0.22s var(--hud-ease) forwards;
+}
+@media (min-width: 640px) {
+.modal-card {
+padding: 1.5rem;
+}
+}
+.modal-card > * + * {
+margin-top: 0.9rem;
+}
+.modal-header {
+display: flex;
+align-items: flex-start;
+justify-content: space-between;
+gap: 0.75rem;
+padding-bottom: 0.875rem;
+border-bottom: 1px solid rgba(245, 158, 11, 0.22);
+}
+.modal-close-btn {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+padding: 0.5rem;
+border-radius: 0.75rem;
+background-color: rgba(15, 23, 42, 0.90);
+border: 1px solid rgba(51, 65, 85, 0.75);
+color: #94a3b8;
+flex-shrink: 0;
+transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+.modal-close-btn:hover {
+background-color: rgba(30, 41, 59, 0.95);
+color: #ffffff;
+}
+.modal-close-btn:active {
+transform: scale(0.94);
+}
+/* ---------- 共通ピル・入力欄 ---------- */
+.pill-amber {
+display: inline-flex;
+align-items: center;
+padding: 0.125rem 0.5rem;
+border-radius: 9999px;
+background-color: rgba(245, 158, 11, 0.16);
+border: 1px solid rgba(251, 191, 36, 0.38);
+font-family: 'JetBrains Mono', ui-monospace, monospace;
+font-variant-numeric: tabular-nums;
+font-size: 0.625rem;
+font-weight: 700;
+color: #fde68a;
+white-space: nowrap;
+}
+.field-input {
+padding: 0.6rem 0.875rem;
+border-radius: 0.75rem;
+background-color: rgba(2, 6, 23, 0.92);
+border: 1px solid rgba(71, 85, 105, 0.72);
+color: #ffffff;
+outline: none;
+transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.field-input::placeholder {
+color: #64748b;
+}
+.field-input:focus {
+border-color: #fbbf24;
+box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.18);
+}
+/* ---------- タブ・フィルタ・チップ・選択ボタン群 ---------- */
+.comp-tab-btn {
+padding: 0.5rem 0.75rem;
+border-radius: 0.75rem;
+font-size: 0.75rem;
+font-weight: 700;
+color: #94a3b8;
+transition: background-color 150ms ease, color 150ms ease;
+}
+.comp-tab-btn:hover {
+color: #e2e8f0;
+}
+.comp-tab-btn.comp-tab-active {
+background: linear-gradient(135deg, rgba(56, 189, 248, 0.24) 0%, rgba(251, 191, 36, 0.22) 100%);
+color: #fef3c7;
+border: 1px solid rgba(251, 191, 36, 0.38);
+}
+.codex-filter-btn {
+padding: 0.3rem 0.65rem;
+border-radius: 9999px;
+background-color: rgba(15, 23, 42, 0.85);
+border: 1px solid rgba(51, 65, 85, 0.75);
+font-size: 0.6875rem;
+font-weight: 700;
+color: #94a3b8;
+white-space: nowrap;
+flex-shrink: 0;
+transition: all 150ms ease;
+}
+.codex-filter-btn:hover {
+color: #f1f5f9;
+border-color: rgba(100, 116, 139, 0.85);
+}
+.codex-filter-btn.codex-filter-active {
+background-color: rgba(251, 191, 36, 0.20);
+border-color: rgba(251, 191, 36, 0.55);
+color: #fde68a;
+}
+.cap-btn {
+padding: 0.5rem 0.4rem;
+border-radius: 0.75rem;
+background-color: rgba(2, 6, 23, 0.85);
+border: 1px solid rgba(51, 65, 85, 0.78);
+font-family: 'JetBrains Mono', ui-monospace, monospace;
+font-size: 0.6875rem;
+font-weight: 700;
+color: #94a3b8;
+text-align: center;
+transition: all 150ms ease;
+}
+.cap-btn:hover {
+color: #e2e8f0;
+border-color: rgba(56, 189, 248, 0.42);
+}
+.cap-btn.cap-btn-active {
+background-color: rgba(56, 189, 248, 0.22);
+border-color: rgba(56, 189, 248, 0.62);
+color: #e0f2fe;
+}
+.log-chip-btn {
+padding: 0.5rem 0.25rem;
+border-radius: 0.75rem;
+background-color: rgba(15, 23, 42, 0.90);
+border: 1px solid rgba(51, 65, 85, 0.80);
+font-family: 'JetBrains Mono', ui-monospace, monospace;
+font-size: 0.75rem;
+font-weight: 700;
+color: #fde68a;
+transition: all 140ms ease;
+}
+.log-chip-btn:hover {
+background-color: rgba(245, 158, 11, 0.20);
+border-color: rgba(251, 191, 36, 0.50);
+}
+.log-chip-btn:active {
+transform: scale(0.95);
+}
+.log-scope-btn {
+padding: 0.625rem 0.75rem;
+border-radius: 0.75rem;
+background-color: rgba(15, 23, 42, 0.82);
+border: 1px solid rgba(51, 65, 85, 0.75);
+color: #cbd5e1;
+text-align: left;
+transition: all 150ms ease;
+}
+.log-scope-btn.log-scope-active {
+background-color: rgba(245, 158, 11, 0.20);
+border-color: rgba(251, 191, 36, 0.60);
+color: #fef3c7;
+}
+/* ---------- トースト・祝祭バナーアニメーション ---------- */
+@keyframes toastIn {
+from {
+opacity: 0;
+transform: translate(-50%, -12px) scale(0.96);
+}
+to {
+opacity: 1;
+transform: translate(-50%, 0) scale(1);
+}
+}
+.toast-anim {
+animation: toastIn 0.24s var(--hud-ease) forwards;
+}
+.celebration-card {
+background: linear-gradient(135deg, rgba(30, 20, 48, 0.90) 0%, rgba(120, 53, 15, 0.82) 50%, rgba(15, 23, 42, 0.92) 100%);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+border: 1px solid rgba(254, 240, 138, 0.72);
+box-shadow: 0 0 48px rgba(251, 191, 36, 0.42), 0 20px 60px rgba(0, 0, 0, 0.72);
+}
+@keyframes celebrationPop {
+0% {
+opacity: 0;
+transform: translateY(16px) scale(0.90);
+}
+16% {
+opacity: 1;
+transform: translateY(0) scale(1.03);
+}
+26% {
+transform: translateY(0) scale(1);
+}
+84% {
+opacity: 1;
+transform: translateY(0) scale(1);
+}
+100% {
+opacity: 0;
+transform: translateY(-10px) scale(0.97);
+}
+}
+.celebration-anim {
+animation: celebrationPop 2.8s var(--hud-ease) forwards;
+}
+/* ---------- 小型スマホ画面（幅380px以下）での下部ボタンはみ出し防止 ---------- */
+@media (max-width: 400px) {
+#btn-class-shield,
+#btn-sleep-shield {
+padding-left: 0.625rem;
+padding-right: 0.625rem;
+font-size: 0.6875rem;
+}
+#class-shield-label,
+#sleep-btn-text {
+display: none;
+}
+}
+/* ---------- iPad・短縦画面でのカメラボタン位置調整 ---------- */
+@media (min-width: 768px) and (max-height: 820px) {
+#camera-presets-bar {
+top: 7.5rem;
+}
+}
+/* ---------- カスタムスクロールバー ---------- */
+::-webkit-scrollbar {
+width: 5px;
+height: 5px;
+}
+::-webkit-scrollbar-track {
+background: rgba(15, 23, 42, 0.40);
+border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+background: rgba(251, 191, 36, 0.34);
+border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+background: rgba(251, 191, 36, 0.60);
+}
+/* ---------- 視覚効果軽減設定（Accessibility） ---------- */
+@media (prefers-reduced-motion: reduce) {
+.astrolabe-cursor,
+.goal-reached,
+.toast-anim,
+.celebration-anim,
+.modal-card {
+animation: none !important;
+}
+}
